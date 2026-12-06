@@ -1,0 +1,38 @@
+name: service-portal
+
+services:
+  portal-db:
+    image: postgres:16-alpine
+    container_name: portal-db
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data      # named volume -> data survives down/up
+    networks:
+      - portal-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  portal-app:
+    build: .
+    image: service-portal:1.0
+    container_name: portal-app
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${APP_HOST_PORT:-8083}:${APP_PORT:-5000}"
+    depends_on:
+      portal-db:
+        condition: service_healthy
+    networks:
+      - portal-net
+
+networks:
+  portal-net:
+    driver: bridge
+
+volumes:
+  pgdata:
